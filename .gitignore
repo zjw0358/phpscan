@@ -8,4 +8,5 @@ relog.log
 javalog.log
 build/
 dist/
+reports/
 .DS_Store

@@ -149,10 +149,17 @@ class Report:
             'errors': self.errors,
         }
 
-    def render_text(self) -> str:
+    def _visible_findings(self, min_severity: Optional[str] = None) -> List[Finding]:
+        if not min_severity or min_severity == 'low':
+            return self.findings
+        threshold = SEVERITY.get(min_severity, 1)
+        return [f for f in self.findings if SEVERITY.get(f.severity, 1) >= threshold]
+
+    def render_text(self, min_severity: Optional[str] = None) -> str:
         lines: List[str] = []
         current = None
-        for f in self.findings:
+        findings = self._visible_findings(min_severity)
+        for f in findings:
             if f.path != current:
                 current = f.path
                 lines.append('[%s]' % f.path)
@@ -166,12 +173,27 @@ class Report:
                 lines.append('      evidence: %s' % '; '.join(f.evidence))
         lines.append('')
         lines.append('scanned=%d findings=%d errors=%d' %
-                     (self.scanned, len(self.findings), len(self.errors)))
+                     (self.scanned, len(findings), len(self.errors)))
         return '\n'.join(lines)
 
-    def render_json(self) -> str:
+    def render_json(self, min_severity: Optional[str] = None) -> str:
         import json
-        return json.dumps(self.as_dict(), ensure_ascii=False, indent=2)
+        data = self.as_dict()
+        if min_severity and min_severity != 'low':
+            visible = [asdict(f) for f in self._visible_findings(min_severity)]
+            data['findings'] = visible
+            data['summary']['findings'] = len(visible)
+        return json.dumps(data, ensure_ascii=False, indent=2)
+
+    def render_html(self, *, target: str = '', mode: str = '', version: str = '',
+                    generated_at: Optional[str] = None) -> str:
+        """复用 as_dict() 渲染单文件 HTML；不修改内部 finding 对象。"""
+        import report_html
+        import datetime
+        return report_html.render(
+            self.as_dict(), target=target, mode=mode, version=version,
+            generated_at=generated_at or datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+        )
 
 
 def read_source(path: str) -> str:
@@ -1260,7 +1282,7 @@ def scan_source(path: str, source: str, report: Report,
 
 
 def scan_path(target: str, mode: str = 'strict', engine: str = 'auto',
-              excludes: Iterable[str] = ()) -> Report:
+              excludes: Iterable[str] = (), progress=None) -> Report:
     report = Report()
     for path in iter_files(target, excludes):
         try:
@@ -1271,5 +1293,7 @@ def scan_path(target: str, mode: str = 'strict', engine: str = 'auto',
             continue
         report.scanned += 1
         scan_source(path, source, report, mode=mode, engine=engine)
+        if progress and report.scanned % 50 == 0:
+            progress(report.scanned, len(report.findings), report.skipped)
     report.finalize()
     return report
