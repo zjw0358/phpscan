@@ -103,6 +103,32 @@ def test_cli_open_and_version_and_bad_target(tmp_path, capsys, monkeypatch):
     assert exc.value.code == 2
 
 
+def test_exit_code_distinguishes_clean_findings_and_incomplete(tmp_path, capsys):
+    code = php_shell_scan.exit_code(engine.Report())
+    assert code == php_shell_scan.EXIT_CLEAN
+
+    with_finding = make_report(1)
+    assert php_shell_scan.exit_code(with_finding) == php_shell_scan.EXIT_FINDINGS
+
+    only_errors = engine.Report()
+    only_errors.add_error('a.php', SyntaxError('bad syntax'), 'parse')
+    assert php_shell_scan.exit_code(only_errors) == php_shell_scan.EXIT_INCOMPLETE
+
+    # 有发现也有错误时，发现优先；错误仍会在 stderr 输出
+    both = make_report(1)
+    both.add_error('b.php', SyntaxError('bad syntax'), 'parse')
+    assert php_shell_scan.exit_code(both) == php_shell_scan.EXIT_FINDINGS
+
+    # 端到端：PHP 8 语法全解析失败 + 无发现，不能再返回 0
+    php8 = tmp_path / 'arrow.php'
+    php8.write_text('<?php\n$f = fn($x) => $x + 1;\n', encoding='utf-8')
+    capsys.readouterr()
+    code = php_shell_scan.main([str(php8), '--engine', 'ast', '--quiet'])
+    assert code == php_shell_scan.EXIT_INCOMPLETE
+    out = capsys.readouterr().out
+    assert 'findings=0 errors=1' in out
+
+
 def test_min_severity_filters_text_json_only():
     report = make_report(1, 'high')
     report.add_finding('b.php', 1, 'low_rule', 'low finding', 'safe();', severity='low')

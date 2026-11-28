@@ -18,6 +18,21 @@ import engine
 
 VERSION = '0.3.0'
 
+# 退出码：0 干净 / 1 有发现 / 2 用法错误(argparse) / 3 扫描不完整(无发现但有错误)
+EXIT_CLEAN = 0
+EXIT_FINDINGS = 1
+EXIT_INCOMPLETE = 3
+
+
+def exit_code(report) -> int:
+    """有发现优先报发现；否则只要有错误就不能返回 0（解析失败不等于安全）。"""
+    if report.findings:
+        return EXIT_FINDINGS
+    if report.errors:
+        return EXIT_INCOMPLETE
+    return EXIT_CLEAN
+
+
 # 兼容旧调用方
 Report = engine.Report
 read_source = engine.read_source
@@ -30,6 +45,8 @@ EXAMPLES = """Examples:
   python3 php_shell_scan.py TARGET --format html --open  # 生成报告并用浏览器打开
   python3 php_shell_scan.py TARGET --format json --out r.json
   python3 php_shell_scan.py TARGET --min-severity high # 文本/JSON 只显示 high
+
+Exit codes: 0 clean / 1 findings / 2 bad arguments / 3 scan incomplete (errors, no findings)
 """
 
 
@@ -124,7 +141,7 @@ def main(argv=None) -> int:
                 err['path'], err['context'], err['type'], err['message']
             ), file=sys.stderr)
 
-    return 1 if report.findings else 0
+    return exit_code(report)
 
 
 if __name__ == '__main__':
