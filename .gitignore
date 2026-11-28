@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+phpar/parsetab.py
+parser.out
+scan.log
+relog.log
+javalog.log
+build/
+dist/
+.DS_Store
