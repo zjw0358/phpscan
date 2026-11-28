@@ -29,7 +29,7 @@ def make_report(count=1, severity='high'):
 def test_html_escapes_malicious_code_and_payload():
     report = make_report()
     report.add_error('b.php', ValueError('boom'), 'parse')
-    html = report.render_html(target='testcase', mode='strict', version='0.3.0',
+    html = report.render_html(target='testcase', mode='strict', version=php_shell_scan.VERSION,
                               generated_at='2026-11-28 22:55:00')
     assert '&lt;script&gt;alert(1)&lt;/script&gt;' in html
     assert '<script>alert(1)</script>' not in html

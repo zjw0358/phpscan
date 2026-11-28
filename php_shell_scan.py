@@ -16,7 +16,7 @@ import sys
 
 import engine
 
-VERSION = '0.3.0'
+VERSION = '0.3.1'
 
 # 退出码：0 干净 / 1 有发现 / 2 用法错误(argparse) / 3 扫描不完整(无发现但有错误)
 EXIT_CLEAN = 0

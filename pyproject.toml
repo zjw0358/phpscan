@@ -1,6 +1,6 @@
 [project]
 name = "phpscan"
-version = "0.3.0"
+version = "0.3.1"
 description = "Offline static PHP webshell / backdoor scanner for legacy sites"
 requires-python = ">=3.9"
 dependencies = ["ply>=3.11"]
