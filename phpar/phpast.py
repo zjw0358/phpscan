@@ -195,7 +195,7 @@ class Node(object):
 #                        ret.append(child)    
                     ret.extend(child.query(q,filter=filter))
                     
-        ret = [apply(filter,(r,)) for r in ret if isinstance(r,Node)]
+        ret = [filter(r) for r in ret if isinstance(r, Node)]
         ret = [r for r in ret if r!=None]
         return ret
 
@@ -386,7 +386,7 @@ try:
         if hasattr(node,'children'):
             for n in node.children:
                 child = node_to_graph(getattr(node,n), graph)
-                print 'a :',getattr(node,n)
+                print('a :', getattr(node, n))
                 if child:
                     graph.add_edge(pydot.Edge(parent, child))
             return parent
@@ -394,9 +394,9 @@ try:
     def to_graph(root, graph_name):
         graph = pydot.Dot()
         node_to_graph(root, graph)
-        print graph.to_string()
+        print(graph.to_string())
         graph.write_png(graph_name + '.png', prog='dot')
 
 except ImportError:
     def to_graph(root, graph_name):
-        print "pydot is not installed.to_graphp will not work"
+        print("pydot is not installed.to_graphp will not work")

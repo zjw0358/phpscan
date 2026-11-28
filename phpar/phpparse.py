@@ -9,9 +9,11 @@
 # A parser for PHP.
 # -----------------------------------------------------------------------------
 
+import codecs
 import os
-import phplex
-import phpast as ast
+
+from . import phplex
+from . import phpast as ast
 import ply.yacc as yacc
 
 # Get the token map
@@ -990,10 +992,10 @@ def p_expr_binary_op(p):
             | expr IS_GREATER_OR_EQUAL expr
             | expr INSTANCEOF expr'''
     
-    if str(p[2])=='.':
-        p[0] = str(p[1])+str(p[3])
-    else:
-        p[0] = ast.BinaryOp(p[2].lower(), p[1], p[3], lineno=p.lineno(2))
+    # 字符串拼接必须保留为 AST 节点：早期版本直接 str() 拍平，
+    # 会把 "($_=@$_GET[2]).@$_($_GET[1])" 这类载荷变成普通字符串，
+    # 导致后面的污点分析和函数调用规则全部失效。
+    p[0] = ast.BinaryOp(p[2].lower(), p[1], p[3], lineno=p.lineno(2))
 
 def p_expr_unary_op(p):
     '''expr : PLUS expr
@@ -1193,7 +1195,7 @@ def p_static_scalar(p):
     elif len(p) == 3:
         p[0] = ''
     else:
-        p[0] = p[2].decode('string_escape')
+        p[0] = codecs.decode(p[2], 'unicode_escape')
 
 def p_static_scalar_namespace_name(p):
     '''static_scalar : namespace_name
@@ -1260,11 +1262,11 @@ def p_encaps_list(p):
 
 def p_encaps_list_string(p):
     'encaps_list : encaps_list ENCAPSED_AND_WHITESPACE'
+    value = codecs.decode(p[2], 'unicode_escape')
     if p[1] == '':
-        p[0] = p[2].decode('string_escape')
+        p[0] = value
     else:
-        p[0] = ast.BinaryOp('.', p[1], p[2].decode('string_escape'),
-                            lineno=p.lineno(2))
+        p[0] = ast.BinaryOp('.', p[1], value, lineno=p.lineno(2))
 
 def p_encaps_var(p):
     'encaps_var : VARIABLE'
@@ -1332,7 +1334,7 @@ if __name__ == '__main__':
                 prompt = lexer.current_state()
                 if prompt == 'INITIAL': prompt = 'sparker'
                 prompt += '> '
-                s += raw_input(prompt)
+                s += input(prompt)
         except EOFError:
             break
         if not s: continue
@@ -1340,9 +1342,9 @@ if __name__ == '__main__':
         try:
             lexer.lineno = 1
             result = parser.parse(s, lexer=lexer)
-        except SyntaxError, e:
+        except SyntaxError as e:
             if e.lineno is not None:
-                print e, 'near', repr(e.text)
+                print(e, 'near', repr(e.text))
                 s = ''
             continue
         if result:
