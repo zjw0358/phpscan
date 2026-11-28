@@ -1,21 +1,21 @@
 # 下一步计划（停点：2026-11-28）
 
-> 本轮把污点引擎的最后几块边界补完了（对象实例、二阶存储表级精度、缓存存储）。
-> 原本要做的「输出体验优化 + HTML 报告 + git 提交」被推迟，下面是接续计划。
-> 开工顺序即章节顺序：P0 做完就能提交第一个可发布版本。
+> P0（HTML 报告 + CLI + 文档）已完成，P1 提交待办在下面。
+> 引擎边界的历史背景与 P2 保留在文末，不阻塞发布。
 
 ## 当前状态快照
 
-- 测试：`109 passed`（`python3 -m pytest tests/ -q`，约 0.6s）。
+- 测试：`115 passed`（`python3 -m pytest tests/ -q`，约 0.7s）。
 - CLI 基线：`testcase/` strict 7 findings / maybe 3 / 0 errors。
-- `py_compile` 全过。
-- **改动全部未提交**，工作区有 40+ 个改动与新增文件（见 P1）。
+- `py_compile` 全过；报告内联 CSS+JS 约 7.7KB，无外部依赖。
+- 已实现：`report_html.py` 单文件模板 + `Report.render_html()` + CLI `--format html/--out/--open/--min-severity/--version/--quiet` + 进度 + README 30 秒上手。
+- P0 代码改动尚未提交（见 P1）。
 - 已实现的检测能力：AST + 污点传播 + 净化收窄 + 函数/方法摘要 + 容器槽 + 引用别名 +
   list/extract 解构 + 回调展开（含数组回调）+ 对象实例隔离 + `$this` 属性 +
   二阶存储（文件 / SQL 表级 / apc / memcache）。
 - 剩余分析边界见 P2，**不阻塞发布**。
 
-## P0-1 HTML 报告（主要工作量）
+## P0-1 HTML 报告（已完成）
 
 目标：一条命令产出可直接发给同事看的单文件报告。
 
@@ -87,7 +87,7 @@ python3 php_shell_scan.py TARGET --format html --open          # 生成后用浏
 - 新增 4~6 条测试：转义、汇总数字、空状态、severity 色条 class、筛选数量、
   错误区渲染（不给浏览器截图测试，用字符串断言即可）。
 
-## P0-2 CLI 易用性
+## P0-2 CLI 易用性（已完成）
 
 改动都不大，一起做：
 
@@ -103,7 +103,7 @@ python3 php_shell_scan.py TARGET --format html --open          # 生成后用浏
   `--quiet` 时关闭。**不打到 stdout**，否则 `--format json | jq` 会被污染。
 - 顺手修：`php_shell_scan.py` 顶部模块 docstring 与 `--help` 的描述统一成同一套示例。
 
-## P0-3 文档
+## P0-3 文档（已完成）
 
 - README 的「运行」段改为推荐 `--format html`，并给一张示例输出截图（可选，不想放图就描述结构）。
 - README 顶部加一段「30 秒上手」：装依赖 → 跑一条命令 → 打开 HTML 报告。
@@ -111,19 +111,15 @@ python3 php_shell_scan.py TARGET --format html --open          # 生成后用浏
 
 ## P1 提交（P0 完成后立刻做）
 
-工作区当前很乱，按顺序处理：
+引擎 / 插件 / 测试 / README 历史重构已提交（`b22ee4e`、`4527210`、`0b34b1f`、`2b71d7c`）。剩下按顺序处理：
 
 1. **先把不该入库的清掉**（已在 `.gitignore`，但历史上已被跟踪，需要 `git rm --cached`）：
    - `message.pyc`、`phpar/*.pyc`、`phpar/ply/*.pyc`、`plugins/*.pyc`
    - `scan.log`
    - 不要用 `git rm` 删工作区文件，只取消跟踪。
-2. 分 5 个 commit，每个都能单独看懂：
-   - `refactor: 引擎重写为统一流水线`（`engine.py` / `facts.py` / `slots.py` / `decode.py` / `summaries.py`）
-   - `refactor: 插件收敛到 RuleSpec 接口`（`plugins/*`）
-   - `feat: 污点分析补齐容器槽/别名/解构/回调/实例/二阶存储`（引擎内的分析阶段，可合并进第 1 个，若太大就拆）
-   - `feat: HTML 报告与 CLI 体验优化`（P0 全部内容）
-   - `test: 补齐 100+ 条回归与负向注入`（`tests/`、`tests/fixtures/`）
-   - 文档可以跟着各自的 commit 走，也可以单独一个 `docs:`。
+2. 剩余 commit（每个都能单独看懂）：
+   - `feat: HTML 报告与 CLI 体验优化`（`report_html.py` / `engine.py` 报告与过滤 / `php_shell_scan.py` / `tests/test_report_cli.py` / `.gitignore` 的 `reports/`）
+   - `docs: 补 30 秒上手与 HTML 输出说明`（`README.md`、`PLAN.md` 状态更新）
 3. 提交前自查：
    - `pytest -q` 全绿
    - `py_compile` 全过
@@ -162,7 +158,6 @@ python3 php_shell_scan.py TARGET --format html --open          # 生成后用浏
 
 下次开工第一句话可以是：
 
-> 看 `PLAN.md`，从 P0-1 开始做 HTML 报告。
+> 看 `PLAN.md`，从 P1 开始整理提交并打 tag。
 
-先只做 `render_html()` + `--format html` + 3 条转义/汇总测试，跑通再补筛选器和样式，
-最后一起做 P0-2 与 P1 提交。
+提交前按 P1-3 再跑一遍 pytest / py_compile / CLI 基线。

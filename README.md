@@ -2,6 +2,15 @@
 
 PHP 后门 / 一句话木马静态扫描器。原项目来自 2010 年的 Google Code，现已重构为 Python 3 统一流水线。
 
+## 30 秒上手
+
+```bash
+pip install 'ply>=3.11'                              # 装依赖
+python3 php_shell_scan.py /path/to/project --format html --open
+```
+
+报告自动落到 `reports/scan-<时间戳>.html` 并用浏览器打开。页面里可以搜索路径 / 规则 / 代码片段，按严重度和命中引擎筛选；发现后门时命令退出码为 `1`，无发现为 `0`。只想看确认结果就加 `--engine ast`。
+
 ## 架构
 
 一条流水线，三类规则，共用一张特征表：
@@ -52,9 +61,14 @@ python3 php_shell_scan.py TARGET                  # auto：嗅探 + 正则 + AST
 python3 php_shell_scan.py TARGET maybe            # 探索模式，误报换召回
 python3 php_shell_scan.py TARGET --engine ast     # 只要 AST 精查
 python3 php_shell_scan.py TARGET --engine regex   # 只要正则预筛（含 sniff）
+python3 php_shell_scan.py TARGET --format html    # 单文件 HTML 报告（自动落 reports/）
+python3 php_shell_scan.py TARGET --format html --open
+python3 php_shell_scan.py TARGET --format html --out r.html
 python3 php_shell_scan.py TARGET --format json
 python3 php_shell_scan.py TARGET --out result.json --format json
+python3 php_shell_scan.py TARGET --min-severity high  # 文本/JSON 只显示 high
 python3 php_shell_scan.py TARGET --exclude vendor --exclude uploads
+python3 php_shell_scan.py --version
 ```
 
 旧用法仍然可用：
@@ -64,7 +78,15 @@ python3 php_shell_scan_re.py TARGET
 python3 php_shell_scan.py TARGET maybe
 ```
 
-`TARGET` 可以是单个文件或目录。发现后门时退出码为 `1`，无发现为 `0`，方便接 CI。扫描器只读不写被扫文件。
+`TARGET` 可以是单个文件或目录。发现后门时退出码为 `1`，无发现为 `0`，方便接 CI。扫描器只读不写被扫文件（报告写到 `--out` 或 `reports/`，不改动被扫目录）。
+
+三种输出格式：
+
+- `text`（默认）：给终端看的分组列表。
+- `json`：结构化结果，stdout 干净，可直接管道给 `jq`；`--min-severity` 在输出前过滤。
+- `html`：零外部依赖的单文件报告，自动落盘并在 stderr 打印 `report: <绝对路径>`，stdout 保持干净。汇总卡片、按文件分组、严重度色条、带行号并高亮的代码片段、证据链 chip、错误区都在一个文件里；页面内搜索 / 严重度 / 引擎筛选实时更新计数。HTML 保留全量发现（`--min-severity` 只作用于 text/json）。超过 500 条时分组改为展开时按需生成卡片。深色模式跟随系统，代码片段里的 `<script>` 等会被转义。
+
+大目录每 50 个文件在 stderr 打一次 `\r scanned=... findings=...`；`--quiet` 同时关掉进度和错误明细。两种 stderr 输出都不会污染 stdout。
 
 ## 结果示例
 
@@ -86,7 +108,7 @@ scanned=5 findings=7 errors=0
 python3 -m pytest tests -q
 ```
 
-109 条测试覆盖：规则注册完整性、AST 已知样本、正则预筛、ASP 合并规则、自动模式去重、正常文件负样本、跨行 payload、strict/maybe 双模式基线、动态包含规则、事实表契约（污点级别/传播链/sink 规格）、净化与参数收窄、不动点嵌套块、跨函数 sink/返回值、递归收敛、解码还原动态函数名与解压炸弹边界、函数型污点源（php://input / getenv / unserialize，含嵌套调用与净化边界）、容器槽与引用别名（元素级精度、动态下标通配、槽名规范化、别名并查集）、类方法/静态调用（双键摘要、同名方法精确匹配、干净实参）、list/extract 解构（位置精度、槽键展开、通配顺序与显式赋值豁免）、回调展开（字面量/变量折叠、数组展开、eval 目标、安全回调）、数组回调（对象/类形态、方法摘要传播、同名类限定）、对象实例（句柄赋值共享槽、独立 new 隔离、$this 属性 setter/run、返回值不误标脏）、二阶存储（文件路径精确匹配、fopen 句柄、SQL 写入回读、SQL 表级精度与 schema/反引号解析、缓存 apc/memcache、路径不匹配与常量写入负样本）、告警证据链（源头/跨函数调用/解码还原/JSON 与文本输出），以及负向注入：关掉单条规则/让规则抛异常，断言只有对应结果变化；钉住 `resolved_name` 误报根因，验证规则在没有 `safe` 投影时仍能命中（污点真相来自 facts），把不动点限制为一轮 / 关掉函数摘要或方法摘要 / 让成员调用不参与分发 / 收窄成员调用的 AST 查询 / 关掉 list、extract 或回调传播层 / 清空回调规格表 / 让字面量解析只认常量 / 去掉 eval 目标映射 / 关掉数组回调解析 / 丢掉回调的类限定名 / 关掉对象实例绑定 / 摘要不记属性写入或 $this sink / 规则不读属性槽事实 / 关掉二阶写入或句柄绑定 / 强制表名退回整库兜底 / 清空缓存写入表 / 清空净化表、解码表或源函数表 / 放宽 sink 规格 / 关掉证据解释 / 把污点判定退回「只看变量」/ 关掉容器槽识别 / 关掉引用合并时，对应的发现必须重新出现、消失或保持不变。注入测试同时断言 `errors` 为空，避免异常被吞成假绿。
+115 条测试覆盖：HTML 报告与 CLI（恶意代码转义、汇总与空状态、500+ 分组懒加载、stdout 纯净与落盘、`--open`/`--version`/非法目标、`--min-severity` 过滤）、规则注册完整性、AST 已知样本、正则预筛、ASP 合并规则、自动模式去重、正常文件负样本、跨行 payload、strict/maybe 双模式基线、动态包含规则、事实表契约（污点级别/传播链/sink 规格）、净化与参数收窄、不动点嵌套块、跨函数 sink/返回值、递归收敛、解码还原动态函数名与解压炸弹边界、函数型污点源（php://input / getenv / unserialize，含嵌套调用与净化边界）、容器槽与引用别名（元素级精度、动态下标通配、槽名规范化、别名并查集）、类方法/静态调用（双键摘要、同名方法精确匹配、干净实参）、list/extract 解构（位置精度、槽键展开、通配顺序与显式赋值豁免）、回调展开（字面量/变量折叠、数组展开、eval 目标、安全回调）、数组回调（对象/类形态、方法摘要传播、同名类限定）、对象实例（句柄赋值共享槽、独立 new 隔离、$this 属性 setter/run、返回值不误标脏）、二阶存储（文件路径精确匹配、fopen 句柄、SQL 写入回读、SQL 表级精度与 schema/反引号解析、缓存 apc/memcache、路径不匹配与常量写入负样本）、告警证据链（源头/跨函数调用/解码还原/JSON 与文本输出），以及负向注入：关掉单条规则/让规则抛异常，断言只有对应结果变化；钉住 `resolved_name` 误报根因，验证规则在没有 `safe` 投影时仍能命中（污点真相来自 facts），把不动点限制为一轮 / 关掉函数摘要或方法摘要 / 让成员调用不参与分发 / 收窄成员调用的 AST 查询 / 关掉 list、extract 或回调传播层 / 清空回调规格表 / 让字面量解析只认常量 / 去掉 eval 目标映射 / 关掉数组回调解析 / 丢掉回调的类限定名 / 关掉对象实例绑定 / 摘要不记属性写入或 $this sink / 规则不读属性槽事实 / 关掉二阶写入或句柄绑定 / 强制表名退回整库兜底 / 清空缓存写入表 / 清空净化表、解码表或源函数表 / 放宽 sink 规格 / 关掉证据解释 / 把污点判定退回「只看变量」/ 关掉容器槽识别 / 关掉引用合并时，对应的发现必须重新出现、消失或保持不变。注入测试同时断言 `errors` 为空，避免异常被吞成假绿。
 
 ## 当前边界
 
