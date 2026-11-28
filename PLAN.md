@@ -1,6 +1,6 @@
 # 下一步计划（停点：2026-11-28）
 
-> P0（HTML 报告 + CLI + 文档）已完成，P1 提交待办在下面。
+> P0（HTML 报告 + CLI + 文档）与 P1（提交 + tag v0.3.0）均已完成。
 > 引擎边界的历史背景与 P2 保留在文末，不阻塞发布。
 
 ## 当前状态快照
@@ -9,7 +9,7 @@
 - CLI 基线：`testcase/` strict 7 findings / maybe 3 / 0 errors。
 - `py_compile` 全过；报告内联 CSS+JS 约 7.7KB，无外部依赖。
 - 已实现：`report_html.py` 单文件模板 + `Report.render_html()` + CLI `--format html/--out/--open/--min-severity/--version/--quiet` + 进度 + README 30 秒上手。
-- P0 代码改动尚未提交（见 P1）。
+- 已提交：`d17c55d`（HTML + CLI）、`7631328`（文档），并打 tag `v0.3.0`；工作区干净。
 - 已实现的检测能力：AST + 污点传播 + 净化收窄 + 函数/方法摘要 + 容器槽 + 引用别名 +
   list/extract 解构 + 回调展开（含数组回调）+ 对象实例隔离 + `$this` 属性 +
   二阶存储（文件 / SQL 表级 / apc / memcache）。
@@ -109,7 +109,7 @@ python3 php_shell_scan.py TARGET --format html --open          # 生成后用浏
 - README 顶部加一段「30 秒上手」：装依赖 → 跑一条命令 → 打开 HTML 报告。
 - 把 `--format html` 加进规则清单下方的输出说明。
 
-## P1 提交（P0 完成后立刻做）
+## P1 提交（已完成）
 
 引擎 / 插件 / 测试 / README 历史重构已提交（`b22ee4e`、`4527210`、`0b34b1f`、`2b71d7c`）。剩下按顺序处理：
 
@@ -156,8 +156,4 @@ python3 php_shell_scan.py TARGET --format html --open          # 生成后用浏
 
 ## 接续提示
 
-下次开工第一句话可以是：
-
-> 看 `PLAN.md`，从 P1 开始整理提交并打 tag。
-
-提交前按 P1-3 再跑一遍 pytest / py_compile / CLI 基线。
+P0/P1 已收尾。下次若继续，从 P2「分析能力剩余边界」按价值排序挑一项，或处理「已知风险」里的 PHP 8 语法覆盖度与全解析失败退出码。
