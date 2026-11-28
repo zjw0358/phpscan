@@ -1,22 +1,29 @@
-# -*- coding:UTF-8 -*- 
-plugins = {}
-#
-import eval_a
-plugins['eval_a']=eval_a
-import eval_b
-plugins['eval_b']=eval_b
-#
-import func_a
-plugins['func_a']=func_a
-import func_b
-plugins['func_b']=func_b
-##
-#import require_a
-#plugins['require_a']=require_a
-#import require_b
-#plugins['require_b']=require_b
-##
-#import include_a
-#plugins['include_a']=include_a
-#import include_b
-#plugins['include_b']=include_b
+# -*- coding: UTF-8 -*-
+"""统一规则注册表：AST 规则、正则候选、内容嗅探都在同一处登记。"""
+from . import (eval_a, eval_b, func_a, func_b, include_rules,
+               regex_rules, sniff_rules)
+from .base import RuleSpec
+
+modules = {
+    'eval_a': eval_a,
+    'eval_b': eval_b,
+    'func_a': func_a,
+    'func_b': func_b,
+    'include_rules': include_rules,
+    'regex_rules': regex_rules,
+    'sniff_rules': sniff_rules,
+}
+
+# 兼容旧调用方
+plugins = modules
+
+
+def all_rules():
+    """返回全部 RuleSpec；引擎再按模式和 engine 过滤。"""
+    result = []
+    for name, module in sorted(modules.items()):
+        for spec in getattr(module, 'rules', []):
+            if not isinstance(spec, RuleSpec):
+                raise TypeError('%s.rules contains non-RuleSpec: %r' % (name, spec))
+            result.append(spec)
+    return result
